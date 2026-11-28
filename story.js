@@ -40,6 +40,7 @@ const PRE = {
   abyss: mk({ sky: '#0a1630', ground: '#02060e', hemi: 0.42, sun: '#000000', sunI: 0, fog: '#000308', fogNear: 2, fogFar: 28, skyTop: '#000206', skyHor: '#000308', sat: 1.05, gain: '#e6eeff', vig: 0.45 }),
   trench: mk({ az: 90, el: 72, sky: '#3a86b8', ground: '#16304a', hemi: 1.15, sun: '#dff6ff', sunI: 1.5, fog: '#0b5a8c', fogNear: 120, fogFar: 1100, skyTop: '#0a4f80', skyHor: '#1b78a8', sat: 1.15, gain: '#eaf6ff', vig: 0.3, shadowExt: 150 }),
 };
+export const LIGHTS = PRE;
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const mixC = (a, b, t) => { const A = hex(a), B = hex(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
 const blend = (A, B, t) => { const o = {}; for (const k in A) o[k] = typeof A[k] === 'number' ? A[k] + (B[k] - A[k]) * t : (typeof A[k] === 'string' && A[k][0] === '#' ? mixC(A[k], B[k], t) : A[k]); return o; };
