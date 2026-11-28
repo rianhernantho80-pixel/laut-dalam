@@ -1,0 +1,33 @@
+name: stills
+on: workflow_dispatch
+
+jobs:
+  stills:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install Playwright + Chromium
+        run: |
+          npm i --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Siapkan mesin (three.js dan toon)
+        run: |
+          mkdir -p lib /tmp/_three
+          (cd /tmp/_three && npm pack three@0.160.0 >/dev/null && tar xzf three-0.160.0.tgz && cp package/build/three.module.js "$GITHUB_WORKSPACE/lib/")
+          git clone -q --depth 1 https://github.com/mromidev/claude-animated-shorts /tmp/_cas
+          node -e "const m=require('node:module'),fs=require('fs');fs.writeFileSync('toonbase.js',m.stripTypeScriptTypes(fs.readFileSync('/tmp/_cas/templates/bridge/toon.ts','utf8'),{mode:'transform'}))"
+          cp toonbase.js toon.js
+          ls -la lib toonbase.js toon.js
+      - name: Render frame contoh
+        run: WEB=. node render.mjs stills "40,110,200,300,380,430,480,560,640,700,750,830,900,970,1050,1140,1230,1290,1360,1410,1500,1620,1760,1810,1900" 1 0.9
+      - name: Lembar cuplikan
+        run: |
+          pip install pillow
+          python3 sheet.py stills stills/sheet.jpg 5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stills
+          path: stills/
+          retention-days: 3
