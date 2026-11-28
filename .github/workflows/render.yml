@@ -1,0 +1,73 @@
+name: render
+on: workflow_dispatch
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      total: ${{ steps.t.outputs.total }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: t
+        run: |
+          TOTAL=$(grep -oP 'TOTAL\s*=\s*\K[0-9]+' story.js | head -1)
+          echo "Total frame: $TOTAL"
+          echo "total=$TOTAL" >> "$GITHUB_OUTPUT"
+
+  render:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install Playwright + Chromium
+        run: |
+          npm i --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Siapkan mesin (three.js dan toon)
+        run: |
+          mkdir -p lib /tmp/_three
+          (cd /tmp/_three && npm pack three@0.160.0 >/dev/null && tar xzf three-0.160.0.tgz && cp package/build/three.module.js "$GITHUB_WORKSPACE/lib/")
+          git clone -q --depth 1 https://github.com/mromidev/claude-animated-shorts /tmp/_cas
+          node -e "const m=require('node:module'),fs=require('fs');fs.writeFileSync('toonbase.js',m.stripTypeScriptTypes(fs.readFileSync('/tmp/_cas/templates/bridge/toon.ts','utf8'),{mode:'transform'}))"
+          cp toonbase.js toon.js
+          ls -la lib toonbase.js toon.js
+      - name: Render bagian ${{ matrix.part }}
+        run: |
+          TOTAL=${{ needs.plan.outputs.total }}; PARTS=8
+          PER=$(( (TOTAL + PARTS - 1) / PARTS ))
+          A=$(( ${{ matrix.part }} * PER ))
+          B=$(( A + PER - 1 )); [ "$B" -ge "$TOTAL" ] && B=$(( TOTAL - 1 ))
+          if [ "$A" -le "$B" ]; then
+            echo "Frame $A sampai $B"
+            RESUME=1 WEB=. node render.mjs frames "$A-$B" 1 0.88
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ matrix.part }}
+          path: frames/
+          if-no-files-found: ignore
+          retention-days: 1
+
+  finish:
+    needs: render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frames-*
+          path: frames
+          merge-multiple: true
+      - name: Encode + QA
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          mkdir -p out
+          bash finish.sh "laut-dalam"
+      - uses: actions/upload-artifact@v4
+        with:
